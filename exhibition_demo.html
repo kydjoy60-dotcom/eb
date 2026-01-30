@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exhibition Space Simulator</title>
+
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --sidebar-width: 300px;
+            --accent-color: #2c3e50;
+            --selected-color: #3498db;
+            --handle-color: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            height: 100vh;
+            overflow: hidden;
+            color: #333;
+            user-select: none;
+        }
+
+        .app {
+            display: flex;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: white;
+            border-right: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            box-shadow: 2px 0 15px rgba(0, 0, 0, 0.03);
+            z-index: 30;
+            overflow-y: auto;
+        }
+
+        .header {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--accent-color);
+        }
+
+        .subtitle {
+            font-size: 0.7rem;
+            color: #888;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #f0f0f0;
+            padding-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #999;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        button {
+            background: white;
+            border: 1px solid #e0e0e0;
+            padding: 10px 4px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            font-size: 0.8rem;
+            color: #444;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        button:hover {
+            background: #f8f9fa;
+            border-color: #bbb;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .count-badge {
+            font-size: 0.65rem;
+            background: #eee;
+            padding: 1px 5px;
+            border-radius: 8px;
+            color: #666;
+        }
+
+        /* Save & Export */
+        .save-input-group {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+
+        .save-input {
+            flex: 1;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        .btn-save-confirm {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 0 12px;
+        }
+
+        .btn-save-confirm:hover {
+            background: #34495e;
+        }
+
+        .save-list {
+            max-height: 120px;
+            overflow-y: auto;
+            background: #fafafa;
+            border: 1px solid #eee;
+            border-radius: 6px;
+            padding: 4px;
+            margin-top: 8px;
+        }
+
+        .save-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            border-radius: 4px;
+            border-bottom: 1px solid #eee;
+            background: white;
+            margin-bottom: 4px;
+        }
+
+        .save-name {
+            font-size: 0.8rem;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 140px;
+        }
+
+        .btn-icon {
+            padding: 4px;
+            min-width: 24px;
+            min-height: 24px;
+            font-size: 0.7rem;
+        }
+
+        /* Workspace */
+        .workspace {
+            flex: 1;
+            display: flex;
+            position: relative;
+        }
+
+        .view-2d {
+            width: 50%;
+            background: #e9ecef;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-right: 4px solid white;
+        }
+
+        .room-container {
+            width: 562.5px;
+            height: 675px;
+            background: white;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .room-grid {
+            width: 100%;
+            height: 100%;
+            background-image: linear-gradient(#f1f3f5 1px, transparent 1px), linear-gradient(90deg, #f1f3f5 1px, transparent 1px);
+            background-size: 37.5px 37.5px;
+        }
+
+        .obj {
+            position: absolute;
+            background: white;
+            border: 1px solid #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            cursor: grab;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .obj.selected {
+            border: 2px solid var(--selected-color);
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.2);
+        }
+
+        .obj.collision {
+            background: rgba(231, 76, 60, 0.1);
+            border-color: #e74c3c !important;
+        }
+
+        .obj.pedestal {
+            background: #f8f9fa;
+        }
+
+        /* Rotate Handles */
+        .handle-rotate {
+            width: 12px;
+            height: 12px;
+            background: white;
+            border: 2px solid var(--handle-color);
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-radius: 50%;
+            cursor: ew-resize;
+            display: none;
+            z-index: 101;
+        }
+
+        .handle-line {
+            width: 1px;
+            height: 20px;
+            background: var(--handle-color);
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            display: none;
+            pointer-events: none;
+        }
+
+        .obj.selected .handle-rotate,
+        .obj.selected .handle-line {
+            display: block;
+        }
+
+        .selection-box {
+            position: absolute;
+            border: 1px solid var(--selected-color);
+            background: rgba(52, 152, 219, 0.1);
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        .view-3d {
+            width: 50%;
+            background: #fdfbfb;
+            position: relative;
+        }
+
+        .overlay-label {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.8);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #666;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        #loading {
+            position: fixed;
+            inset: 0;
+            background: white;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .prop-panel {
+            margin-top: auto;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+
+        .btn-full {
+            width: 100%;
+            flex-direction: row;
+            font-weight: 500;
+            justify-content: center;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+    </style>
+
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@18.2.0",
+                "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+                "three": "https://esm.sh/three@0.160.0",
+                "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.15.14?external=react,react-dom,three",
+                "@react-three/drei": "https://esm.sh/@react-three/drei@9.96.1?external=react,react-dom,three,@react-three/fiber",
+                "uuid": "https://esm.sh/uuid@9.0.1",
+                "htm": "https://esm.sh/htm@3.1.1"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="loading">Loading Simulator...</div>
+    <div id="root"></div>
+
+    <script type="module">
+        import React, { useState, useEffect, useRef, useCallback } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import * as THREE from 'three';
+        import { Canvas } from '@react-three/fiber';
+        import { OrbitControls } from '@react-three/drei';
+        import { v4 as uuidv4 } from 'uuid';
+        import htm from 'htm';
+
+        const html = htm.bind(React.createElement);
+        const SCALE = 0.75;
+        const ROOM_W = 750;
+        const ROOM_D = 900;
+
+        // --- 3D Components ---
+        const Wall3D = ({ obj }) => html`
+        <mesh position=${[obj.x / 100 - ROOM_W / 200, obj.height / 200, obj.y / 100 - ROOM_D / 200]} 
+              rotation=${[0, -obj.rotation * Math.PI / 180, 0]} castShadow receiveShadow>
+            <boxGeometry args=${[obj.width / 100, obj.height / 100, obj.depth / 100]} />
+            <meshStandardMaterial color="#ffffff" />
+        </mesh>
+    `;
+        const Pedestal3D = ({ obj }) => html`
+        <mesh position=${[obj.x / 100 - ROOM_W / 200, obj.height / 200, obj.y / 100 - ROOM_D / 200]} 
+              rotation=${[0, -obj.rotation * Math.PI / 180, 0]} castShadow receiveShadow>
+            <boxGeometry args=${[obj.width / 100, obj.height / 100, obj.width / 100]} />
+            <meshStandardMaterial color="#e0e0e0" />
+        </mesh>
+    `;
+
+        const Scene = ({ objects }) => html`
+        <ambientLight intensity=${0.7} />
+        <directionalLight position=${[10, 20, 10]} intensity=${1.5} castShadow shadow-mapSize=${[2048, 2048]}>
+            <orthographicCamera attach="shadow-camera" args=${[-10, 10, 10, -10]} />
+        </directionalLight>
+        <group position=${[0, -0.01, 0]}>
+            <mesh rotation=${[-Math.PI / 2, 0, 0]} receiveShadow>
+                <planeGeometry args=${[ROOM_W / 100, ROOM_D / 100]} />
+                <meshStandardMaterial color="#ffffff" shadowSide=${THREE.DoubleSide} />
+            </mesh>
+            <gridHelper args=${[Math.max(ROOM_W, ROOM_D) / 100, 9, '#eee', '#f8f8f8']} position=${[0, 0.001, 0]} />
+        </group>
+        <mesh position=${[-3, 0.85, -3]} castShadow>
+            <capsuleGeometry args=${[0.2, 1.7, 4, 16]} />
+            <meshStandardMaterial color="#333" transparent opacity=${0.3} />
+        </mesh>
+        ${objects.map(o => html`<${o.type === 'wall' ? Wall3D : Pedestal3D} key=${o.id} obj=${o} />`)}
+        <${OrbitControls} makeDefault minZoom=${20} maxZoom=${100} />
+    `;
+
+        // --- App ---
+        function App() {
+            const [objects, setObjects] = useState([]);
+            const [selectedIds, setSelectedIds] = useState(new Set());
+            const [dragState, setDragState] = useState(null);
+            const [saves, setSaves] = useState({});
+            const [saveName, setSaveName] = useState("");
+            const r3fCanvasRef = useRef();
+
+            useEffect(() => {
+                try {
+                    const s = localStorage.getItem('exhibition_saves');
+                    if (s) setSaves(JSON.parse(s));
+                } catch (e) { }
+            }, []);
+
+            const addObject = (type, w, h, d, finalH) => {
+                if (type === 'wall' && objects.filter(o => o.type === 'wall').length >= 4) return alert("Max 4 Walls");
+                if (type === 'pedestal' && objects.filter(o => o.type === 'pedestal' && o.width === w).length >= 12) return alert("Limit reached");
+                const newObj = { id: uuidv4(), type, x: ROOM_W / 2, y: ROOM_D / 2, width: w, depth: d || w, height: finalH, rotation: 0 };
+                setObjects(p => [...p, newObj]);
+                setSelectedIds(new Set([newObj.id]));
+            };
+
+            const updateObjects = (ids, changes) => {
+                setObjects(prev => prev.map(o => ids.has(o.id) ? { ...o, ...changes } : o));
+            };
+            const deleteSelected = () => {
+                setObjects(p => p.filter(o => !selectedIds.has(o.id)));
+                setSelectedIds(new Set());
+            };
+            const checkCollision = (id, x, y, w, h, all) => {
+                const r1 = { l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 };
+                return all.some(o => {
+                    if (o.id === id) return false;
+                    const r2 = { l: o.x - o.width / 2, r: o.x + o.width / 2, t: o.y - (o.depth || o.width) / 2, b: o.y + (o.depth || o.width) / 2 };
+                    return !(r1.l >= r2.r || r1.r <= r2.l || r1.t >= r2.b || r1.b <= r2.t);
+                });
+            };
+
+            const handleMouseDown = (e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setDragState({ type: 'box', startX: e.clientX, startY: e.clientY, rectLeft: rect.left, rectTop: rect.top });
+                if (!e.shiftKey && !e.metaKey && !e.ctrlKey) setSelectedIds(new Set());
+            };
+
+            const handleObjMouseDown = (e, id) => {
+                e.stopPropagation();
+                const isMulti = e.metaKey || e.ctrlKey || e.shiftKey;
+                let newSel = new Set(selectedIds);
+                if (isMulti) { if (newSel.has(id)) newSel.delete(id); else newSel.add(id); }
+                else { if (!newSel.has(id)) newSel = new Set([id]); }
+                setSelectedIds(newSel);
+
+                setDragState({
+                    type: 'move', startX: e.clientX, startY: e.clientY,
+                    snapshot: objects.reduce((acc, o) => (newSel.has(o.id) ? { ...acc, [o.id]: { x: o.x, y: o.y } } : acc), {})
+                });
+            };
+
+            const handleRotateDown = (e, id) => {
+                e.stopPropagation();
+                setDragState({ type: 'rotate', id, startX: e.clientX, startRot: objects.find(o => o.id == id).rotation });
+            };
+
+            const handleMove = useCallback((e) => {
+                if (!dragState) return;
+                if (dragState.type === 'move') {
+                    const dx = (e.clientX - dragState.startX) / SCALE;
+                    const dy = (e.clientY - dragState.startY) / SCALE;
+                    setObjects(prev => prev.map(o => {
+                        if (dragState.snapshot[o.id]) {
+                            let nx = dragState.snapshot[o.id].x + dx;
+                            let ny = dragState.snapshot[o.id].y + dy;
+                            const w = o.width / 2; const d = (o.depth || o.width) / 2;
+                            nx = Math.max(w, Math.min(ROOM_W - w, nx));
+                            ny = Math.max(d, Math.min(ROOM_D - d, ny));
+                            return { ...o, x: nx, y: ny };
+                        }
+                        return o;
+                    }));
+                } else if (dragState.type === 'rotate') {
+                    const dx = e.clientX - dragState.startX;
+                    setObjects(prev => prev.map(o => o.id === dragState.id ? { ...o, rotation: (dragState.startRot + dx) } : o));
+                } else if (dragState.type === 'box') {
+                    setDragState(p => ({ ...p, currX: e.clientX, currY: e.clientY }));
+                }
+            }, [dragState]);
+
+            const handleUp = () => {
+                if (dragState?.type === 'box' && dragState.currX) {
+                    const x1 = Math.min(dragState.startX, dragState.currX) - dragState.rectLeft;
+                    const x2 = Math.max(dragState.startX, dragState.currX) - dragState.rectLeft;
+                    const y1 = Math.min(dragState.startY, dragState.currY) - dragState.rectTop;
+                    const y2 = Math.max(dragState.startY, dragState.currY) - dragState.rectTop;
+                    const rx1 = x1 / SCALE; const rx2 = x2 / SCALE; const ry1 = y1 / SCALE; const ry2 = y2 / SCALE;
+                    const newSel = new Set(selectedIds);
+                    objects.forEach(o => { if (o.x > rx1 && o.x < rx2 && o.y > ry1 && o.y < ry2) newSel.add(o.id); });
+                    setSelectedIds(newSel);
+                }
+                setDragState(null);
+            };
+
+            useEffect(() => {
+                window.addEventListener('mousemove', handleMove); window.addEventListener('mouseup', handleUp);
+                return () => { window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
+            }, [handleMove]);
+
+            // --- Features ---
+            const handleSave = () => {
+                if (!saveName) return alert("Enter a name first");
+                const newSaves = { ...saves, [saveName]: objects };
+                setSaves(newSaves);
+                localStorage.setItem('exhibition_saves', JSON.stringify(newSaves));
+                setSaveName("");
+            };
+            const loadSave = (name) => {
+                setObjects(saves[name]);
+                setSelectedIds(new Set());
+            };
+            const deleteSave = (name) => {
+                const ns = { ...saves }; delete ns[name];
+                setSaves(ns);
+                localStorage.setItem('exhibition_saves', JSON.stringify(ns));
+            };
+            const exportJSON = () => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(objects));
+                const dl = document.createElement('a');
+                dl.href = dataStr; dl.download = "exhibition-project.json"; dl.click();
+            };
+
+            const export2D = () => {
+                if (!window.html2canvas) return alert("Lib not loaded");
+                html2canvas(document.querySelector('.room-container')).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = '2d-plan.png';
+                    link.href = canvas.toDataURL("image/png");
+                    link.click();
+                });
+            };
+            const export3D = () => {
+                const cvs = document.querySelector('.view-3d canvas');
+                if (cvs) {
+                    const link = document.createElement('a');
+                    link.download = '3d-render.png';
+                    link.href = cvs.toDataURL("image/png");
+                    link.click();
+                }
+            };
+
+            const firstSel = objects.find(o => selectedIds.has(o.id));
+
+            return html`
+            <div className="app">
+                <div className="sidebar">
+                    <div className="header">
+                        <div className="logo">Exhibition <span style=${{ color: '#3498db' }}>Sim</span></div>
+                    </div>
+
+                    <div className="section">
+                        <div className="section-title">Save & Load</div>
+                        <!-- Save Input -->
+                        <div className="save-input-group">
+                            <input className="save-input" type="text" placeholder="Save Name..." value=${saveName} onInput=${e => setSaveName(e.target.value)} />
+                            <button className="btn-save-confirm" onClick=${handleSave}>Save</button>
+                        </div>
+                        
+                        <!-- Save List -->
+                        <div className="save-list">
+                            ${Object.keys(saves).length === 0 ? html`<div style=${{ fontSize: 11, color: '#999', padding: 5 }}>No saved layouts</div>` : ''}
+                            ${Object.keys(saves).map(name => html`
+                                <div key=${name} className="save-item">
+                                    <span className="save-name">${name}</span>
+                                    <div style=${{ display: 'flex', gap: 4 }}>
+                                        <button className="btn-icon" onClick=${() => loadSave(name)}>Load</button>
+                                        <button className="btn-icon" style=${{ color: 'red' }} onClick=${() => deleteSave(name)}>x</button>
+                                    </div>
+                                </div>
+                            `)}
+                        </div>
+                        <div style=${{ marginTop: 10 }}>
+                             <button className="btn-full" onClick=${exportJSON}>Download Project File (.json)</button>
+                             <div style=${{ fontSize: 10, color: '#999', marginTop: 4, textAlign: 'center' }}>Share via Netlify Drop using this file</div>
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <div className="section-title">Export Images</div>
+                        <div className="btn-grid">
+                            <button onClick=${export2D}>Download 2D (.png)</button>
+                            <button onClick=${export3D}>Download 3D (.png)</button>
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <div className="section-title">Add Elements</div>
+                        <div className="btn-grid">
+                            <button onClick=${() => addObject('wall', 200, 200, 20, 200)}><span>Wall 2m</span></button>
+                            <button onClick=${() => addObject('pedestal', 40, 40, 0, 40)}><span>40x40 h40</span></button>
+                            <button onClick=${() => addObject('pedestal', 40, 60, 0, 60)}><span>40x40 h60</span></button>
+                            <button onClick=${() => addObject('pedestal', 50, 80, 0, 80)}><span>50x50 h80</span></button>
+                        </div>
+                    </div>
+
+                    <div className="prop-panel">
+                        <div className="section-title">Selection (${selectedIds.size})</div>
+                        ${firstSel ? html`
+                             <div className="btn-row">
+                                 <button className="btn-full" onClick=${() => updateObjects(selectedIds, { rotation: firstSel.rotation - 90 })}>↺ 90°</button>
+                                 <button className="btn-full" onClick=${() => updateObjects(selectedIds, { rotation: firstSel.rotation + 90 })}>↻ 90°</button>
+                             </div>
+                             <button className="btn-full" style=${{ color: 'red' }} onClick=${deleteSelected}>Delete Selected</button>
+                        ` : html`<div style=${{ fontSize: 12, color: '#aaa' }}>Select object to edit</div>`}
+                    </div>
+                </div>
+
+                <div className="workspace">
+                    <div className="view-2d" onMouseDown=${handleMouseDown}>
+                        <div className="overlay-label">2D Plan</div>
+                        <div className="room-container">
+                            <div className="room-grid"></div>
+                            ${objects.map(o => {
+                const isSel = selectedIds.has(o.id);
+                const isCol = checkCollision(o.id, o.x, o.y, o.width, o.depth || o.width, objects);
+                return html`
+                                    <div key=${o.id} className=${`obj ${o.type} ${isSel ? 'selected' : ''} ${isCol ? 'collision' : ''}`}
+                                         style=${{
+                        width: (o.width * SCALE) + 'px', height: ((o.depth || o.width) * SCALE) + 'px',
+                        left: ((o.x - o.width / 2) * SCALE) + 'px', top: ((o.y - (o.depth || o.width) / 2) * SCALE) + 'px',
+                        transform: `rotate(${o.rotation}deg)`
+                    }}
+                                         onMouseDown=${(e) => handleObjMouseDown(e, o.id)}>
+                                         ${o.type === 'pedestal' && 'P'}
+                                         <div className="handle-line"></div>
+                                         <div className="handle-rotate" onMouseDown=${(e) => handleRotateDown(e, o.id)}></div>
+                                    </div>
+                                `;
+            })}
+                            ${dragState?.type === 'box' && html`
+                                <div className="selection-box" style=${{
+                        left: (Math.min(dragState.startX, dragState.currX) - dragState.rectLeft) + 'px',
+                        top: (Math.min(dragState.startY, dragState.currY) - dragState.rectTop) + 'px',
+                        width: Math.abs(dragState.currX - dragState.startX) + 'px', height: Math.abs(dragState.currY - dragState.startY) + 'px'
+                    }}></div>
+                            `}
+                        </div>
+                    </div>
+
+                    <div className="view-3d">
+                        <div className="overlay-label">3D View</div>
+                        <${Canvas} gl=${{ preserveDrawingBuffer: true }} shadows camera=${{ position: [20, 20, 20], zoom: 40 }} orthographic>
+                            <${Scene} objects=${objects} />
+                        <//>
+                    </div>
+                </div>
+            </div>
+        `;
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(html`<${App} />`);
+        document.getElementById('loading').style.display = 'none';
+    </script>
+</body>
+
+</html>
